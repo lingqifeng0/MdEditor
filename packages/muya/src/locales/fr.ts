@@ -33,6 +33,8 @@ export const fr = {
         'Table Block': 'Tableau',
         'Display Math': 'Formule mathématique',
         'HTML Block': 'Bloc HTML',
+        'HTML Layout': 'Mise en page HTML',
+        'Collapsible Block': 'Bloc dépliable',
         'Code Block': 'Bloc de code',
         'Quote Block': 'Citation',
         'Order List': 'Liste ordonnée',
@@ -65,6 +67,7 @@ export const fr = {
         'Eliminate': 'Effacer le formatage',
         // Code block
         'Copy content': 'Copier le contenu',
+        'Copied': 'Copié',
         'Input Language Identifier...': 'Saisir l\'identifiant de langage...',
         // emojiPicker
         'Smileys & Emotion': 'Émoticônes & émotions',
@@ -103,6 +106,9 @@ export const fr = {
         'Diagram': 'Diagramme',
         'View diagram': 'Afficher le diagramme',
         'Edit block': 'Modifier le bloc',
+        'Edit content': 'Modifier le contenu',
+        'Details': 'Détails',
+        'Click to expand': 'Cliquer pour déplier',
         'Delete block': 'Supprimer le bloc',
         'Input Mathematical Formula...': 'Saisir la formule mathématique...',
         'Input Front Matter...': 'Saisir le Front Matter...',

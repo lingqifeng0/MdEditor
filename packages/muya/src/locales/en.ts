@@ -27,6 +27,8 @@ export const en: ILocale = {
         'Table Block': 'Table Block',
         'Display Math': 'Display Math',
         'HTML Block': 'HTML Block',
+        'HTML Layout': 'HTML Layout',
+        'Collapsible Block': 'Collapsible Block',
         'Code Block': 'Code Block',
         'Quote Block': 'Quote Block',
         'Order List': 'Order List',
@@ -59,6 +61,7 @@ export const en: ILocale = {
         'Eliminate': 'Eliminate',
         // Code block
         'Copy content': 'Copy content',
+        'Copied': 'Copied',
         'Input Language Identifier...': 'Input Language Identifier...',
         // emojiPicker
         'Smileys & Emotion': 'Smileys & Emotion',
@@ -104,6 +107,9 @@ export const en: ILocale = {
         'Diagram': 'Diagram',
         'View diagram': 'View diagram',
         'Edit block': 'Edit block',
+        'Edit content': 'Edit content',
+        'Details': 'Details',
+        'Click to expand': 'Click to expand',
         'Edit HTML layout': 'Edit HTML layout',
         'Delete block': 'Delete block',
         'Input Mathematical Formula...': 'Input Mathematical Formula...',

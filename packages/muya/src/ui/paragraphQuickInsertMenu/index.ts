@@ -234,7 +234,7 @@ export class ParagraphQuickInsertMenu extends BaseScrollFloat {
 
                 const fuse = new Fuse(menu.children, {
                     includeScore: true,
-                    keys: ['i18nTitle', 'title'],
+                    keys: ['i18nTitle', 'title', 'keywords'],
                 });
                 const match = fuse
                     .search(text)

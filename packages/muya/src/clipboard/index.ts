@@ -2,6 +2,7 @@ import type { Muya } from '../muya';
 import type { Nullable } from '../types';
 import type { IClipboardPayload } from './copyData';
 import Format from '../block/base/format';
+import { CLASS_NAMES } from '../config';
 import { classifyInputKind } from '../history';
 import { isClipboardEvent, isInputEvent, isKeyboardEvent } from '../utils';
 import { getClipboardData, writeClipboardData } from './copyData';
@@ -51,10 +52,27 @@ export function crossBlockReplacement(inputType: string, data: Nullable<string>)
     }
 }
 
+function isNativeHtmlPreviewSelection(): boolean {
+    const nativeSelection = document.getSelection();
+    if (!nativeSelection || nativeSelection.isCollapsed)
+        return false;
+    const anchorEl = nativeSelection.anchorNode instanceof Element
+        ? nativeSelection.anchorNode
+        : nativeSelection.anchorNode?.parentElement;
+    const focusEl = nativeSelection.focusNode instanceof Element
+        ? nativeSelection.focusNode
+        : nativeSelection.focusNode?.parentElement;
+    return Boolean(
+        anchorEl?.closest(`.${CLASS_NAMES.MU_HTML_PREVIEW}`)
+        && focusEl?.closest(`.${CLASS_NAMES.MU_HTML_PREVIEW}`),
+    );
+}
+
 class Clipboard {
     public copyType: CopyType = CopyType.NORMAL;
     public pasteType: PasteType = PasteType.NORMAL;
     public copyInfo: string = '';
+    private _handledProgrammaticCopy = false;
 
     get selection() {
         return this.muya.editor.selection;
@@ -77,10 +95,21 @@ class Clipboard {
         const ownsEvent = () => this.muya.hasFocus();
 
         const copyCutHandler = (event: Event) => {
-            if (!ownsEvent() || !isClipboardEvent(event))
+            const isProgrammaticCopy = event.type === 'copy' && this.copyType !== CopyType.NORMAL;
+            if ((!ownsEvent() && !isProgrammaticCopy) || !isClipboardEvent(event))
                 return;
+
+            // Allow native browser copy for text selected inside non-editable
+            // HTML previews (e.g. an expanded `<details>` card), where Muya's
+            // `.mu-content` selection resolver returns `null`.
+            if (event.type === 'copy' && !isProgrammaticCopy && isNativeHtmlPreviewSelection())
+                return;
+
             event.preventDefault();
             event.stopPropagation();
+
+            if (isProgrammaticCopy)
+                this._handledProgrammaticCopy = true;
 
             const isCut = event.type === 'cut';
 
@@ -245,8 +274,27 @@ class Clipboard {
     copy(type: CopyType, info: string) {
         this.copyType = type;
         this.copyInfo = info;
-        document.execCommand('copy');
+        this._handledProgrammaticCopy = false;
+        let handled = false;
+        try {
+            handled = document.execCommand('copy') && this._handledProgrammaticCopy;
+        }
+        catch {
+            handled = false;
+        }
         this.copyType = CopyType.NORMAL;
+
+        // Clicking a copy button inside a non-editable preview (e.g. an
+        // expanded `<details>` block) or while unfocused can skip `execCommand`.
+        if (
+            !handled
+            && type === CopyType.COPY_CODE_CONTENT
+            && info
+            && typeof navigator !== 'undefined'
+            && navigator.clipboard?.writeText
+        ) {
+            void navigator.clipboard.writeText(info).catch(() => {});
+        }
     }
 }
 

@@ -27,6 +27,8 @@ export const zhCN: ILocale = {
         'Table Block': '表格',
         'Display Math': '数学公式',
         'HTML Block': 'HTML块',
+        'HTML Layout': 'HTML 布局',
+        'Collapsible Block': '折叠块',
         'Code Block': '代码块',
         'Quote Block': '引用',
         'Order List': '有序列表',
@@ -59,6 +61,7 @@ export const zhCN: ILocale = {
         'Eliminate': '清除样式',
         // Code block
         'Copy content': '复制内容',
+        'Copied': '已复制',
         'Input Language Identifier...': '输入程序语言标识...',
         // emojiPicker
         'Smileys & Emotion': '笑脸 & 情绪',
@@ -104,6 +107,9 @@ export const zhCN: ILocale = {
         'Diagram': '图表',
         'View diagram': '查看图表',
         'Edit block': '编辑块',
+        'Edit content': '编辑内容',
+        'Details': '详细信息',
+        'Click to expand': '点击展开',
         'Edit HTML layout': '可视化编辑 HTML 布局',
         'Delete block': '删除块',
         'Input Mathematical Formula...': '输入数学公式...',

@@ -417,7 +417,7 @@ export const useEditorStore = defineStore('editor', {
       }
 
       // Reload the editor if the tab is currently opened.
-      if (currentFile && pathname === currentFile.pathname) {
+      if (currentFile && window.fileUtils.isSamePathSync(currentFile.pathname, pathname)) {
         // save current state first
         this.currentFile = tab
         const { id, cursor, history, scrollTop, muyaIndexCursor } = tab // Should not use blocks history as this is loaded from disk
@@ -434,6 +434,10 @@ export const useEditorStore = defineStore('editor', {
           // history (setContent), so the first undo restores the pre-reload doc.
           isReload: true
         })
+      } else {
+        // Inactive background tab reloaded on disk: drop stale per-tab history
+        // in editor.vue so switching back establishes a fresh clean baseline.
+        bus.emit('tab-reloaded-in-background', tab.id)
       }
       debouncedSendBufferedState()
     },

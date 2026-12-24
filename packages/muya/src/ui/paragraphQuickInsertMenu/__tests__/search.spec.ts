@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import type ParagraphContent from '../../../block/content/paragraphContent';
+import type { IEditHtmlLayoutPayload } from '../../previewToolBar';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { replaceBlockByLabel } from '../../../block/blockTransforms';
 import { zhCN } from '../../../locales';
 import { Muya } from '../../../muya';
 import { ParagraphQuickInsertMenu } from '../index';
@@ -207,5 +209,62 @@ describe('paragraphQuickInsertMenu render() — DOM output', () => {
         expect(menu.renderArray).toEqual(flattened);
         // activeItem defaults to the first flattened child.
         expect(menu.activeItem).toBe(menu.renderArray[0]);
+    });
+});
+
+describe('paragraphQuickInsertMenu — details-block and html-layout slash entries', () => {
+    it('matches details-block on /de, /details, and /折叠, and html-layout on /layout and /布局', () => {
+        const { menu } = bootMenu();
+
+        menu._search('de');
+        expect(menu.renderArray.some(item => item.label === 'details-block')).toBe(true);
+
+        menu._search('折叠');
+        expect(menu.renderArray[0]?.label).toBe('details-block');
+        expect(menu.renderArray[0]?.i18nTitle).toBe('折叠块');
+
+        menu._search('layout');
+        expect(menu.renderArray[0]?.label).toBe('html-layout');
+
+        menu._search('布局');
+        expect(menu.renderArray[0]?.label).toBe('html-layout');
+        expect(menu.renderArray[0]?.i18nTitle).toBe('HTML 布局');
+    });
+
+    it('inserts a balanced <details> template with trailing paragraph for details-block', () => {
+        const { muya } = bootMenu();
+        const paragraph = muya.editor.scrollPage!.firstChild!;
+
+        replaceBlockByLabel({ block: paragraph as never, muya, label: 'details-block' });
+        muya.flush();
+
+        const md = muya.getMarkdown();
+        expect(md).toContain('<details>\n<summary>点击展开</summary>');
+        expect(md).toContain('</details>');
+        expect(muya.editor.scrollPage!.length()).toBe(2);
+    });
+
+    it('emits edit-html-layout with a valid root container for html-layout and applies/cancels cleanly', () => {
+        const { muya } = bootMenu();
+        const content = muya.editor.scrollPage!.firstContentInDescendant()!;
+        const paragraph = content.parent!;
+        content.text = '/布局';
+        content.update();
+
+        let captured: IEditHtmlLayoutPayload | null = null;
+        muya.on('edit-html-layout', (payload: IEditHtmlLayoutPayload) => {
+            captured = payload;
+        });
+
+        replaceBlockByLabel({ block: paragraph, muya, label: 'html-layout' });
+
+        expect(captured).not.toBeNull();
+        expect(content.text).toBe('');
+        expect(captured!.html).toContain('<div style="position: relative; width: 100%; height: 240px;">');
+        expect(captured!.isValid?.()).toBe(true);
+
+        const nextHtml = '<div style="position: relative; width: 100%; height: 240px;">\n<table><tr><td>OK</td></tr></table>\n</div>';
+        expect(captured!.apply(nextHtml)).toBe(true);
+        expect(muya.getMarkdown()).toContain('<table><tr><td>OK</td></tr></table>');
     });
 });

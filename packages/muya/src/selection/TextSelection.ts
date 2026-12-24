@@ -21,6 +21,7 @@ import {
     getNodeAndOffset,
     lineAtPoint,
     resolveEndpoint,
+    resolveRangeEndpoint,
 } from './dom';
 import { SelectionCaretType, SelectionDirection, SelectionType } from './types';
 
@@ -187,8 +188,12 @@ class TextSelection {
         if (!anchorNode || !focusNode)
             return null;
 
-        const anchor = resolveEndpoint(anchorNode, anchorOffset);
-        const focus = resolveEndpoint(focusNode, focusOffset);
+        const anchor = selection.isCollapsed
+            ? resolveEndpoint(anchorNode, anchorOffset)
+            : resolveRangeEndpoint(anchorNode, anchorOffset);
+        const focus = selection.isCollapsed
+            ? resolveEndpoint(focusNode, focusOffset)
+            : resolveRangeEndpoint(focusNode, focusOffset);
 
         if (!anchor || !focus)
             return null;
@@ -316,12 +321,20 @@ class TextSelection {
         const { eventCenter, domNode } = this._muya;
 
         const handleMousedown = (event: Event) => {
+            if (!isMouseEvent(event) || event.button !== 0) {
+                this._selectInfo = {
+                    isSelect: false,
+                    selection: null,
+                };
+                return;
+            }
+
             this._selectInfo = {
                 isSelect: true,
                 selection: null,
             };
 
-            if (!isMouseEvent(event) || event.button !== 0 || event.detail < 3)
+            if (event.detail < 3)
                 return;
 
             const line = lineAtPoint(this._doc, event.clientX, event.clientY);
@@ -334,14 +347,24 @@ class TextSelection {
         };
 
         const handleMouseupOrLeave = () => {
-            const { selection } = this._selectInfo;
-            if (selection?.anchor.block.outMostBlock && selection.focus.block.outMostBlock)
-                this.setSelection(selection.anchor, selection.focus);
-
+            const { isSelect, selection } = this._selectInfo;
             this._selectInfo = {
                 isSelect: false,
                 selection: null,
             };
+
+            if (!isSelect || !selection)
+                return;
+
+            // Never let an earlier cross-block drag snapshot overwrite a live
+            // selection that has since returned to a single block or collapsed.
+            const live = this.getSelection();
+            if (live && (live.isCollapsed || live.isSelectionInSameBlock))
+                return;
+
+            const resolved = live ?? selection;
+            if (resolved.anchor.block.outMostBlock && resolved.focus.block.outMostBlock)
+                this.setSelection(resolved.anchor, resolved.focus);
         };
 
         const handleMousemoveOrClick = (event: Event) => {
@@ -356,14 +379,13 @@ class TextSelection {
                 return;
 
             const selection = this.getSelection();
-            if (!selection)
-                return;
-
-            const { anchor, focus, isSelectionInSameBlock } = selection;
-
-            if (isSelectionInSameBlock) {
+            if (!selection || selection.isSelectionInSameBlock) {
+                if (type === 'mousemove')
+                    this._selectInfo.selection = null;
                 return;
             }
+
+            const { anchor, focus } = selection;
 
             const anchorBlock = anchor.block;
             const focusBlock = focus.block;

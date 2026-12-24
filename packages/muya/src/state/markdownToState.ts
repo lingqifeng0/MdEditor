@@ -11,6 +11,7 @@ import type {
     TState,
 } from './types';
 import { firstWordOfInfo, parseFenceLine } from '../utils';
+import { stitchDetailsHtmlBlock } from '../utils/detailsHtml';
 import { createDiagramState, diagramTypeOfLang } from '../utils/diagram/fence';
 import logger from '../utils/logger';
 import { lexBlock } from '../utils/marked';
@@ -89,9 +90,12 @@ function imageParagraphEnd(source: string): number | 'incomplete' | 'invalid' {
     return source.slice(offset).trim() ? 'invalid' : 'incomplete';
 }
 
-// Blank lines end Marked's HTML fragments even when the source image
-// paragraph has a complete, safe closing tag further on.
+// Blank lines end Marked's HTML fragments even when a `<details>` container or
+// an image paragraph has a complete closing tag further on.
 function htmlBlockText(token: Extract<TBlockToken, { type: 'html' }>, tokens: TBlockToken[]): string {
+    const detailsText = stitchDetailsHtmlBlock(token, tokens);
+    if (detailsText !== null)
+        return detailsText;
     if (!/^\s*<p(?=[\s>])/i.test(token.raw))
         return token.text.trim();
     let source = token.raw;

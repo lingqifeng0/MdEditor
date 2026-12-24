@@ -52,6 +52,7 @@ describe('code-block copy button', () => {
             CopyType.COPY_CODE_CONTENT,
             'const a = 1\nconst b = 2\nconst c = 3',
         );
+        expect(button!.classList.contains('mu-code-copy-copied')).toBe(true);
     });
 
     it('copies the raw text verbatim for a single-line block', () => {

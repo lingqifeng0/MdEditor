@@ -8,6 +8,8 @@ export interface ILexOption {
     texMathDoubleBackslash?: boolean;
     frontMatter?: boolean;
     superSubScript?: boolean;
+    resolveAliases?: boolean;
+    silentMissingGrammar?: boolean;
 }
 
 export type Heading = Tokens.Heading & {

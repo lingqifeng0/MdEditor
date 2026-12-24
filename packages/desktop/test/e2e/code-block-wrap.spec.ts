@@ -78,24 +78,23 @@ test.describe('Code block wrap + line-numbers preferences', () => {
       })
     }
 
-    // Default is codeBlockLineNumbers: false.
-    await expect.poll(hasLineNumbers, { timeout: 10000 }).toBe(false)
-
-    // Enabling forces a re-render that re-creates the code block with the
-    // `mu-line-numbers` class on the pre.
-    await setPreference(app, page, { codeBlockLineNumbers: true })
+    // Default is codeBlockLineNumbers: true.
     await expect.poll(hasLineNumbers, { timeout: 10000 }).toBe(true)
 
-    // And toggling back off removes it.
+    // Disabling forces a re-render that removes the `mu-line-numbers` class.
     await setPreference(app, page, { codeBlockLineNumbers: false })
     await expect.poll(hasLineNumbers, { timeout: 10000 }).toBe(false)
+
+    // And toggling back on restores it.
+    await setPreference(app, page, { codeBlockLineNumbers: true })
+    await expect.poll(hasLineNumbers, { timeout: 10000 }).toBe(true)
   })
 
   // Item 44 (continued): both preferences take effect together and live — assert
   // the wrap CSS still resolves after a line-numbers forceRender re-creates the
   // code DOM (regression guard: a re-render must not orphan the injected style).
   test('wrap CSS still matches the code DOM after a line-numbers re-render', async() => {
-    await setPreference(app, page, { wrapCodeBlocks: true })
+    await setPreference(app, page, { wrapCodeBlocks: true, codeBlockLineNumbers: false })
     await expect.poll(() => readWhiteSpace(page), { timeout: 10000 }).toBe('pre-wrap')
 
     // Force a full re-render of the code block via the line-numbers option.
@@ -113,7 +112,7 @@ test.describe('Code block wrap + line-numbers preferences', () => {
     await expect.poll(() => readWhiteSpace(page), { timeout: 10000 }).toBe('pre-wrap')
 
     // Restore defaults so the suite leaves no global preference state behind.
-    await setPreference(app, page, { codeBlockLineNumbers: false, wrapCodeBlocks: false })
+    await setPreference(app, page, { codeBlockLineNumbers: true, wrapCodeBlocks: false })
     await expect.poll(() => readWhiteSpace(page), { timeout: 10000 }).toBe('pre')
   })
 })

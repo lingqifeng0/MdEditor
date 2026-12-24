@@ -19,6 +19,33 @@ export const loadedLanguages = new Set([
 
 const { languages } = components;
 
+// Prism ships several languages without widely used Markdown fence aliases
+// (`c++`/`h++` for `cpp` (#2910), `bat`/`cmd`/`dos` for `batch`, `ps1`/`pwsh`
+// for `powershell`, `zsh` for `bash`, `rs` for `rust`, `jsonc` for `json`).
+// Add each alias idempotently once against `components.languages` — pushing
+// duplicates makes Prism's dependency loader throw an alias-collision error.
+const EXTRA_LANGUAGE_ALIASES: Record<string, string[]> = {
+    cpp: ['c++', 'h++'],
+    batch: ['bat', 'cmd', 'dos'],
+    powershell: ['ps1', 'pwsh'],
+    bash: ['zsh'],
+    rust: ['rs'],
+    json: ['jsonc'],
+};
+
+for (const [canonical, extraAliases] of Object.entries(EXTRA_LANGUAGE_ALIASES)) {
+    const entry = languages[canonical];
+    if (!entry)
+        continue;
+    const existing = entry.alias;
+    const alias = Array.isArray(existing) ? [...existing] : existing ? [existing] : [];
+    for (const name of extraAliases) {
+        if (!alias.includes(name))
+            alias.push(name);
+    }
+    entry.alias = alias;
+}
+
 // Look for the origin language by alias
 export function transformAliasToOrigin(langs: string[]) {
     const result = [];

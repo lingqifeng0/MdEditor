@@ -33,6 +33,8 @@ export const ru = {
         'Table Block': 'Таблица',
         'Display Math': 'Блок формул',
         'HTML Block': 'HTML-блок',
+        'HTML Layout': 'HTML-макет',
+        'Collapsible Block': 'Сворачиваемый блок',
         'Code Block': 'Блок кода',
         'Quote Block': 'Цитата',
         'Order List': 'Нумерованный список',
@@ -65,6 +67,7 @@ export const ru = {
         'Eliminate': 'Очистить форматирование',
         // Code block
         'Copy content': 'Копировать',
+        'Copied': 'Скопировано',
         'Input Language Identifier...': 'Язык кода...',
         // emojiPicker
         'Smileys & Emotion': 'Смайлы и эмоции',
@@ -103,6 +106,9 @@ export const ru = {
         'Diagram': 'Диаграмма',
         'View diagram': 'Показать диаграмму',
         'Edit block': 'Редактировать блок',
+        'Edit content': 'Редактировать',
+        'Details': 'Подробнее',
+        'Click to expand': 'Нажмите, чтобы раскрыть',
         'Delete block': 'Удалить блок',
         'Input Mathematical Formula...': 'Введите формулу...',
         'Input Front Matter...': 'Введите Front Matter...',

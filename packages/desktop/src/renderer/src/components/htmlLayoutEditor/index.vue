@@ -1326,9 +1326,11 @@ async function addTable () {
   const draft = rootIsTable.value ? wrapHtmlLayoutFrame(frozen, `position: relative; width: ${bounds.width}px;`) : frozen
   const rootId = draft.rootTargetId
   if (!rootId) return
-  const top = Math.ceil(Math.max(bounds.height, containerMinimumHeight(root))) + 12
+  const isEmptyFrame = !rootIsTable.value && draft.targets.length === 1 && draft.targets[0]?.id === rootId
+  const top = isEmptyFrame ? 12 : Math.ceil(Math.max(bounds.height, containerMinimumHeight(root))) + 12
+  const nextHeight = isEmptyFrame ? Math.max(Math.ceil(bounds.height), top + 130) : top + 130
   const source = applyHtmlLayoutEdits(draft, [{
-    id: rootId, position: 'relative', height: top + 130, preservePaddingBottom: true
+    id: rootId, position: 'relative', height: nextHeight, preservePaddingBottom: true
   }])
   const width = Math.min(320, Math.max(48, bounds.width - root.clientLeft * 2))
   const html = appendHtmlLayoutTable(createHtmlLayoutDocument(source),

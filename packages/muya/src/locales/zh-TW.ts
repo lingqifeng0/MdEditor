@@ -30,6 +30,8 @@ export const zhTW = {
         'Table Block': '表格',
         'Display Math': '數學公式',
         'HTML Block': 'HTML 區塊',
+        'HTML Layout': 'HTML 排版',
+        'Collapsible Block': '折疊區塊',
         'Code Block': '程式碼區塊',
         'Quote Block': '引言',
         'Order List': '有序清單',
@@ -62,6 +64,7 @@ export const zhTW = {
         'Eliminate': '清除樣式',
         // Code block
         'Copy content': '複製內容',
+        'Copied': '已複製',
         'Input Language Identifier...': '輸入程式語言識別碼...',
         // emojiPicker
         'Smileys & Emotion': '笑臉 & 情緒',
@@ -103,6 +106,9 @@ export const zhTW = {
         'Diagram': '圖表',
         'View diagram': '檢視圖表',
         'Edit block': '編輯區塊',
+        'Edit content': '編輯內容',
+        'Details': '詳細資訊',
+        'Click to expand': '點擊展開',
         'Delete block': '刪除區塊',
         'Input Mathematical Formula...': '輸入數學公式...',
         'Input Front Matter...': '輸入頁首資訊...',

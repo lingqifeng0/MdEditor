@@ -8,6 +8,7 @@ import type { IPreviewToolIcon } from './config';
 import { ScrollPage } from '../../block/scrollPage';
 import { BLOCK_DOM_PROPERTY } from '../../config';
 import { isKeyboardEvent, isMouseEvent } from '../../utils';
+import { isDetailsHtmlBlock } from '../../utils/detailsHtml';
 import { findScrollContainer } from '../../utils/dom';
 import { requestImageDeletion } from '../../utils/imageDeletion';
 import { collectMarkdownImageSources } from '../../utils/imageSources';
@@ -121,6 +122,10 @@ export class PreviewToolBar extends BaseFloat {
         );
         const block = container?.[BLOCK_DOM_PROPERTY] as TPreviewBlock | undefined;
         if (!container || !block || block.active || (block.blockName === 'html-block' && this.muya.options.disableHtml))
+            return this.hide();
+        // `<details>` blocks render their own inline "Edit content" control in
+        // the summary bar; suppress the hover float so the two never overlap.
+        if (block.blockName === 'html-block' && isDetailsHtmlBlock(block.firstContentInDescendant()?.text ?? ''))
             return this.hide();
         if (this._block === block && this.status)
             return;
@@ -251,7 +256,7 @@ export class PreviewToolBar extends BaseFloat {
             }
 
             case 'edit': {
-                if (block.blockName === 'html-block')
+                if (block.blockName === 'html-block' && !isDetailsHtmlBlock(block.firstContentInDescendant()?.text ?? ''))
                     this._editHtmlLayout(block as HTMLBlock);
                 else
                     cursorBlock = block.firstContentInDescendant();

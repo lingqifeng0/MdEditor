@@ -2,6 +2,7 @@ import type { ILexOption } from './types';
 import { Marked } from 'marked';
 import { markedHighlight } from 'marked-highlight';
 import Prism from 'prismjs';
+import { transformAliasToOrigin } from '../prism/loadLanguage';
 import cjkEmStrongExtension from './extensions/cjkEmStrong';
 import emojiExtension from './extensions/emoji';
 import footnoteExtension from './extensions/footnote';
@@ -19,32 +20,47 @@ const DIAGRAM_TYPE = [
     'sequence',
 ];
 
-function highlight(code: string, lang: string) {
-    // Language may be undefined (GH#591)
-    if (!lang)
-        return code;
+function createHighlight(resolveAliases: boolean, silentMissingGrammar: boolean) {
+    return function highlight(code: string, lang: string) {
+        // Language may be undefined (GH#591)
+        if (!lang)
+            return code;
 
-    if (DIAGRAM_TYPE.includes(lang))
-        return code;
+        if (DIAGRAM_TYPE.includes(lang))
+            return code;
 
-    const grammar = Prism.languages[lang];
-    if (!grammar) {
-        console.warn(`Unable to find grammar for "${lang}".`);
-        return code;
-    }
-    return Prism.highlight(code, grammar, lang);
+        const targetLang = resolveAliases ? (transformAliasToOrigin([lang])[0] ?? lang) : lang;
+        const grammar = Prism.languages[targetLang] ?? (resolveAliases ? Prism.languages[lang] : undefined);
+        if (!grammar) {
+            if (!silentMissingGrammar)
+                console.warn(`Unable to find grammar for "${lang}".`);
+            return code;
+        }
+        return Prism.highlight(code, grammar, targetLang);
+    };
 }
 
 export function getHighlightHtml(src: string, options: ILexOption = {}) {
     options = Object.assign({}, DEFAULT_OPTIONS, options);
-    const { footnote, frontMatter, texMathDollars, texMathGfm, texMathSingleBackslash, texMathDoubleBackslash, superSubScript }
-        = options;
+    const {
+        footnote,
+        frontMatter,
+        texMathDollars,
+        texMathGfm,
+        texMathSingleBackslash,
+        texMathDoubleBackslash,
+        superSubScript,
+        resolveAliases = false,
+        silentMissingGrammar = false,
+    } = options;
 
     // Build a fresh Marked instance per call. `Marked.use({ walkTokens })`
     // chains rather than replaces, so reusing a module-level singleton would
     // cause walkTokens to fire N times after N invocations and corrupt token
     // state (e.g. wiping `lang` on subsequent runs).
-    const marked = new Marked(markedHighlight({ highlight }));
+    const marked = new Marked(markedHighlight({
+        highlight: createHighlight(resolveAliases, silentMissingGrammar),
+    }));
 
     marked.use({
         walkTokens: walkTokens({ texMathDollars, texMathGfm }),

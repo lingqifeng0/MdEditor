@@ -23,6 +23,8 @@ import sequenceIcon from '../../assets/icons/sequence/2.png';
 import todoListIcon from '../../assets/icons/todolist/2.png';
 import { isOsx } from '../../config';
 import { isKeyboardEvent } from '../../utils';
+import detailsIcon from './icons/details.svg?url';
+import htmlLayoutIcon from './icons/htmlLayout.svg?url';
 
 const COMMAND_KEY = isOsx ? '⌘' : 'Ctrl';
 const OPTION_KEY = isOsx ? '⌥' : 'Alt';
@@ -42,6 +44,7 @@ export interface IQuickInsertMenuItem {
         subTitle: string;
         label: string;
         icon: string;
+        keywords?: string[];
         score?: number;
         i18nTitle?: string;
         shortCut?: string;
@@ -224,6 +227,20 @@ export const MENU_CONFIG: IQuickInsertMenuItem[] = [
                     code: 'KeyJ',
                 },
                 icon: htmlIcon,
+            },
+            {
+                title: 'HTML Layout',
+                subTitle: 'Visual multi-image & table canvas',
+                label: 'html-layout',
+                keywords: ['layout', 'buju', 'canvas'],
+                icon: htmlLayoutIcon,
+            },
+            {
+                title: 'Collapsible Block',
+                subTitle: '<details><summary>...</summary></details>',
+                label: 'details-block',
+                keywords: ['details', 'summary', 'fold', 'zhedie'],
+                icon: detailsIcon,
             },
             {
                 title: 'Code Block',

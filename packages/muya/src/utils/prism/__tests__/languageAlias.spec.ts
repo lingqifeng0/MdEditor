@@ -28,3 +28,25 @@ describe('c++ language alias (#2910)', () => {
         expect(() => prism.tokenize('int main(){}', prism.languages[resolved])).not.toThrow();
     });
 });
+
+describe('common Markdown fence aliases', () => {
+    it('resolves bat/cmd/dos, ps1/pwsh, zsh, rs, and jsonc to canonical Prism grammars', () => {
+        expect(transformAliasToOrigin(['bat'])[0]).toBe('batch');
+        expect(transformAliasToOrigin(['cmd'])[0]).toBe('batch');
+        expect(transformAliasToOrigin(['dos'])[0]).toBe('batch');
+        expect(transformAliasToOrigin(['ps1'])[0]).toBe('powershell');
+        expect(transformAliasToOrigin(['pwsh'])[0]).toBe('powershell');
+        expect(transformAliasToOrigin(['zsh'])[0]).toBe('bash');
+        expect(transformAliasToOrigin(['rs'])[0]).toBe('rust');
+        expect(transformAliasToOrigin(['jsonc'])[0]).toBe('json');
+    });
+
+    it('loads the batch grammar when requested via the `bat` alias and highlights batch commands', async () => {
+        await loadLanguage('bat');
+        const resolved = transformAliasToOrigin(['bat'])[0];
+        expect(resolved).toBe('batch');
+        expect(prism.languages[resolved]).toBeTruthy();
+        const highlighted = prism.highlight('@echo off\nset "DB=test.db"', prism.languages[resolved], resolved);
+        expect(highlighted).toContain('class="token');
+    });
+});

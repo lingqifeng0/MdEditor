@@ -33,6 +33,8 @@ export const nl = {
         'Table Block': 'Tabelblok',
         'Display Math': 'Wiskunde weergeven',
         'HTML Block': 'HTML-blok',
+        'HTML Layout': 'HTML-indeling',
+        'Collapsible Block': 'Inklapbaar blok',
         'Code Block': 'Codeblok',
         'Quote Block': 'Citaatblok',
         'Order List': 'Genummerde lijst',
@@ -62,6 +64,7 @@ export const nl = {
         'Eliminate': 'Opmaak wissen',
         // Code block
         'Copy content': 'Inhoud kopiëren',
+        'Copied': 'Gekopieerd',
         'Input Language Identifier...': 'Voer taalidentificatie in...',
         // emojiPicker
         'Smileys & Emotion': 'Smileys & Emotie',
@@ -100,6 +103,9 @@ export const nl = {
         'Diagram': 'Diagram',
         'View diagram': 'Diagram bekijken',
         'Edit block': 'Blok bewerken',
+        'Edit content': 'Inhoud bewerken',
+        'Details': 'Details',
+        'Click to expand': 'Klik om uit te klappen',
         'Delete block': 'Blok verwijderen',
         'Input Mathematical Formula...': 'Voer wiskundeformule in...',
         'Input Front Matter...': 'Voer Front Matter in...',

@@ -6,6 +6,8 @@ import type { ISelection } from '../selection/types';
 import type { TState } from '../state/types';
 import type { Nullable } from '../types';
 import type Clipboard from './index';
+import { compareParagraphsOrder } from '../selection/dom';
+import { SelectionDirection } from '../selection/types';
 import StateToMarkdown from '../state/stateToMarkdown';
 import { getClipBoardHtml, getSanitizeClipboardHtml } from '../utils/marked';
 import { CopyType } from './types';
@@ -85,7 +87,20 @@ function resolveSelectionOrder(
     if (anchorOutMostBlockOffset == null || focusOutMostBlockOffset == null)
         return null;
 
-    const anchorFirst = anchorOutMostBlockOffset <= focusOutMostBlockOffset;
+    // When both endpoints share the same outermost container (e.g. two items in
+    // one list or two paragraphs in one blockquote), their outmost block offsets
+    // tie. Fall back to actual DOM order (or selection direction) so backward
+    // right-to-left drags are never treated as forward.
+    let anchorFirst: boolean;
+    if (anchorOutMostBlockOffset !== focusOutMostBlockOffset) {
+        anchorFirst = anchorOutMostBlockOffset < focusOutMostBlockOffset;
+    }
+    else if (anchorBlock.domNode && focusBlock.domNode) {
+        anchorFirst = Boolean(compareParagraphsOrder(anchorBlock.domNode, focusBlock.domNode));
+    }
+    else {
+        anchorFirst = selection.direction !== SelectionDirection.BACKWARD;
+    }
 
     return {
         anchorBlock,
@@ -156,6 +171,15 @@ function buildPartialContainerState(
     return { ...fullState, children: keptChildren } as TState;
 }
 
+function hasNonEmptyText(state: TState): boolean {
+    const node = state as TState & { text?: unknown; children?: TState[] };
+    if (typeof node.text === 'string' && node.text.length > 0)
+        return true;
+    if (Array.isArray(node.children))
+        return node.children.some(child => hasNonEmptyText(child));
+    return false;
+}
+
 // Build the partial state of a container when BOTH selection boundaries stay
 // inside it (e.g. selecting across items of one list, or paragraphs of one
 // block-quote): keep the children between the two boundary leaves, truncate
@@ -218,9 +242,24 @@ function buildRangeContainerState(
             ? buildPartialContainerState(childBlocks[endIdx] as Parent, endLeaf, endOffset, 'end')
             : truncateLeafState(endChildFull, endLeaf, endOffset, 'end');
 
+    const middleStates = childStates.slice(startIdx + 1, endIdx);
+    const omitEmptyStart = startOffset === startLeaf.text.length
+        && startLeaf.text.length > 0
+        && !hasNonEmptyText(startState);
+    const omitEmptyEnd = endOffset === 0
+        && endLeaf.text.length > 0
+        && !hasNonEmptyText(endState);
+
+    const children: TState[] = [];
+    if (!omitEmptyStart)
+        children.push(startState);
+    children.push(...middleStates);
+    if (!omitEmptyEnd)
+        children.push(endState);
+
     return {
         ...fullState,
-        children: [startState, ...childStates.slice(startIdx + 1, endIdx), endState],
+        children: children.length > 0 ? children : [startState, ...middleStates, endState],
     } as TState;
 }
 

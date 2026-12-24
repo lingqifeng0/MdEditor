@@ -7,7 +7,7 @@ import { autoUpdate, computePosition, flip, offset } from '@floating-ui/dom';
 import dragIcon from '../../assets/icons/drag/2.png';
 import BulletList from '../../block/commonMark/bulletList';
 import OrderList from '../../block/commonMark/orderList';
-import { BLOCK_DOM_PROPERTY } from '../../config';
+import { BLOCK_DOM_PROPERTY, CLASS_NAMES } from '../../config';
 import { isMouseEvent, throttle, verticalPositionInRect } from '../../utils';
 import { pointerElements } from '../../utils/pointerHitTest';
 import { h, patch } from '../../utils/snabbdom';
@@ -47,6 +47,23 @@ function renderIcon(i: string, className: string) {
 
 function isOrderOrBulletList(block: Parent): block is OrderList | BulletList {
     return block instanceof OrderList || block instanceof BulletList;
+}
+
+// Collapsible `<details>` cards expose their own header and `Edit content`
+// trigger, so the left `</>` HTML-block front button is suppressed in preview
+// mode (while still available once the user enters inline source editing).
+function isDetailsPreviewBlock(block: Parent): boolean {
+    if (block.blockName !== 'html-block')
+        return false;
+    const el = block.domNode;
+    if (
+        !el
+        || el.classList.contains(CLASS_NAMES.MU_ACTIVE)
+        || el.classList.contains(CLASS_NAMES.MU_DISABLE_HTML_RENDER)
+    ) {
+        return false;
+    }
+    return !!el.querySelector(':scope > .mu-html-preview details.mu-details-block');
 }
 
 export class ParagraphFrontButton {
@@ -126,7 +143,12 @@ export class ParagraphFrontButton {
             );
             const outMostElement = outMost(pointerElements(event)) ?? outMost(pointerElements(event, LEFT_OFFSET));
             if (outMostElement) {
-                this.show(outMostElement[BLOCK_DOM_PROPERTY] as Parent);
+                const block = outMostElement[BLOCK_DOM_PROPERTY] as Parent;
+                if (isDetailsPreviewBlock(block)) {
+                    this.hide();
+                    return;
+                }
+                this.show(block);
                 this.render();
             }
             else {
@@ -372,6 +394,11 @@ export class ParagraphFrontButton {
     }
 
     show(block: Parent) {
+        if (isDetailsPreviewBlock(block)) {
+            this.hide();
+            return;
+        }
+
         if (this._block && this._block === block)
             return;
 

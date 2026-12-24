@@ -1,0 +1,5 @@
+{"_example": "Fill with {\"file\": \"<path>\", \"reason\": \"<why>\"}. Put spec/research files only — no code paths. Run `py -3 .trellis/scripts/get_context.py --mode packages` to list available specs. Delete this line once real entries are added."}
+{"file": ".trellis/spec/core/frontend/index.md", "reason": "Muya frontend coding, test, and lint guidelines"}
+{"file": ".trellis/spec/core/frontend/pointer-hover.md", "reason": "Preview toolbar hover contract"}
+{"file": ".trellis/spec/marktext/frontend/index.md", "reason": "Desktop frontend guidelines"}
+{"file": ".trellis/spec/guides/windows-packaging.md", "reason": "Windows packaging and smoke test checklist"}

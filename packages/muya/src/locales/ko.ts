@@ -33,6 +33,8 @@ export const ko = {
         'Table Block': '표',
         'Display Math': '수식',
         'HTML Block': 'HTML 블록',
+        'HTML Layout': 'HTML 레이아웃',
+        'Collapsible Block': '접이식 블록',
         'Code Block': '코드 블록',
         'Quote Block': '인용',
         'Order List': '번호 목록',
@@ -65,6 +67,7 @@ export const ko = {
         'Eliminate': '서식 지우기',
         // Code block
         'Copy content': '내용 복사',
+        'Copied': '복사됨',
         'Input Language Identifier...': '언어 식별자 입력...',
         // emojiPicker
         'Smileys & Emotion': '스마일 & 감정',
@@ -103,6 +106,9 @@ export const ko = {
         'Diagram': '다이어그램',
         'View diagram': '다이어그램 보기',
         'Edit block': '블록 편집',
+        'Edit content': '내용 편집',
+        'Details': '세부 정보',
+        'Click to expand': '클릭하여 펼치기',
         'Delete block': '블록 삭제',
         'Input Mathematical Formula...': '수식 입력...',
         'Input Front Matter...': '머리말 입력...',

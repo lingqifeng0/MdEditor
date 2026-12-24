@@ -33,6 +33,8 @@ export const tr = {
         'Table Block': 'Tablo Bloğu',
         'Display Math': 'Matematik Bloğu',
         'HTML Block': 'HTML Bloğu',
+        'HTML Layout': 'HTML Düzeni',
+        'Collapsible Block': 'Daraltılabilir Blok',
         'Code Block': 'Kod Bloğu',
         'Quote Block': 'Alıntı Bloğu',
         'Order List': 'Sıralı Liste',
@@ -65,6 +67,7 @@ export const tr = {
         'Eliminate': 'Temizle',
         // Code block
         'Copy content': 'İçeriği kopyala',
+        'Copied': 'Kopyalandı',
         'Input Language Identifier...': 'Dil Tanımlayıcısını girin...',
         // emojiPicker
         'Smileys & Emotion': 'Suratlar ve Duygular',
@@ -103,6 +106,9 @@ export const tr = {
         'Diagram': 'Diyagram',
         'View diagram': 'Diyagramı görüntüle',
         'Edit block': 'Bloğu düzenle',
+        'Edit content': 'İçeriği düzenle',
+        'Details': 'Ayrıntılar',
+        'Click to expand': 'Genişletmek için tıklayın',
         'Delete block': 'Bloğu sil',
         'Input Mathematical Formula...': 'Matematiksel Formülü girin...',
         'Input Front Matter...': 'Ön Bilgiyi girin...',

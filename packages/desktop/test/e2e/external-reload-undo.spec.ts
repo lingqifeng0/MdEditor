@@ -1,10 +1,12 @@
 import { expect, test } from '@playwright/test'
+import * as fs from 'node:fs'
 import {
   launchWithMarkdown,
   waitForMenuReady,
   getMarkdownContent,
   sendIpcToRenderer,
-  enterSourceMode
+  enterSourceMode,
+  exitSourceMode
 } from './helpers'
 
 // Trigger an editor undo through the same IPC channel the Edit › Undo menu item
@@ -76,6 +78,80 @@ test.describe('External disk reload — undo restores the pre-change document', 
     await expect
       .poll(() => page.evaluate(() => !!document.querySelector('.editor-tabs li.unsaved')))
       .toBe(false)
+    await app.close()
+  })
+
+  test('external reload of compact GFM table stays clean across repeated edits, supports undo/redo, and does not trigger autoSave overwrite', async() => {
+    const initialTable = '| a | b |\n| --- | --- |\n| 1 | 2 |\n'
+    const edit1Table = '| a | b |\n| --- | --- |\n| 1 | 3 |\n'
+    const edit2Table = '| a | b |\n| --- | --- |\n| 1 | 4 |\n'
+
+    const { app, page, filePath } = await launchWithMarkdown(initialTable, {
+      suppressErrorDialog: true,
+      preferences: {
+        autoSave: true,
+        autoSaveDelay: 1000
+      }
+    })
+    await waitForMenuReady(app)
+
+    // External Edit #1: write compact table on disk and notify renderer.
+    fs.writeFileSync(filePath, edit1Table, 'utf-8')
+    await reportExternalChange(app, filePath, edit1Table)
+    await page.waitForTimeout(1400)
+
+    // Tab stays clean (no unsaved dot, no reload banner) AND autoSave must NOT
+    // overwrite the external tool's compact table on disk with Muya padding.
+    expect(await page.evaluate(() => !!document.querySelector('.editor-tabs li.unsaved'))).toBe(false)
+    expect(await page.evaluate(() => !!document.querySelector('.editor-with-tabs .notification'))).toBe(false)
+    expect(fs.readFileSync(filePath, 'utf-8')).toBe(edit1Table)
+
+    // External Edit #2: because the tab stayed clean, reload applies silently
+    // without popping up a confirmation banner.
+    fs.writeFileSync(filePath, edit2Table, 'utf-8')
+    await reportExternalChange(app, filePath, edit2Table)
+    await page.waitForTimeout(1400)
+
+    expect(await page.evaluate(() => !!document.querySelector('.editor-tabs li.unsaved'))).toBe(false)
+    expect(await page.evaluate(() => !!document.querySelector('.editor-with-tabs .notification'))).toBe(false)
+    expect(fs.readFileSync(filePath, 'utf-8')).toBe(edit2Table)
+    expect(await getMarkdownContent(page, app)).toMatch(/\|\s*1\s*\|\s*4\s*\|/)
+
+    // Undo still restores Edit #1 (dirty), and Redo returns to Edit #2 (clean).
+    await undo(app)
+    await expect
+      .poll(() => page.evaluate(() => !!document.querySelector('.editor-tabs li.unsaved')), { timeout: 5000 })
+      .toBe(true)
+    await sendIpcToRenderer(app, 'mt::editor-edit-action', 'redo')
+    await expect
+      .poll(() => page.evaluate(() => !!document.querySelector('.editor-tabs li.unsaved')), { timeout: 5000 })
+      .toBe(false)
+
+    await app.close()
+  })
+
+  test('external reload of compact GFM table stays clean in Source Code mode and after exiting back to WYSIWYG', async() => {
+    const initialTable = '| a | b |\n| --- | --- |\n| 1 | 2 |\n'
+    const edit1Table = '| a | b |\n| --- | --- |\n| 1 | 3 |\n'
+
+    const { app, page, filePath } = await launchWithMarkdown(initialTable, {
+      suppressErrorDialog: true
+    })
+    await waitForMenuReady(app)
+
+    await enterSourceMode(page, app)
+    fs.writeFileSync(filePath, edit1Table, 'utf-8')
+    await reportExternalChange(app, filePath, edit1Table)
+    await page.waitForTimeout(600)
+
+    expect(await page.evaluate(() => !!document.querySelector('.editor-tabs li.unsaved'))).toBe(false)
+    expect(await getMarkdownContent(page, app)).toBe(edit1Table)
+
+    // Exiting Source Code mode without editing must keep the tab clean.
+    await exitSourceMode(page, app)
+    await page.waitForTimeout(400)
+    expect(await page.evaluate(() => !!document.querySelector('.editor-tabs li.unsaved'))).toBe(false)
+
     await app.close()
   })
 })

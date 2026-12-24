@@ -1661,26 +1661,30 @@ const handleFileChange = (payload: unknown) => {
       // WYSIWYG caret lands where the source-mode cursor was (PG2).
       editor.value.setCursorByOffset(muyaIndexCursor)
     } else if (isReload) {
-      // External disk reload (`loadChange`): the tab is already the live engine
-      // document, so record the new on-disk content as a SINGLE invertible undo
-      // boundary via `replaceContent` (legacy muyajs full-state-snapshot parity)
-      // — the first undo after the reload restores the pre-reload document in one
-      // step. `setContent` would clear the engine history and lose that boundary;
-      // restoring the per-tab engine history (the tab-switch path) would clobber
-      // it too. `replaceContent` preserves the existing undo stack and pushes the
-      // boundary on top.
-      //
-      // The new content is this tab's clean baseline (the store seeds
-      // `lastSavedHistoryId: 0`), so re-seed the save-tracking allocator BEFORE
-      // applying: `replaceContent` fires a SYNCHRONOUS `json-change` that would
-      // otherwise mark the tab dirty against the stale (pre-reload) baseline.
+      // External disk reload (`loadChange`): pre-parse `newMarkdown` once and
+      // seed `SyntheticHistory` from Muya's OWN serialized output BEFORE
+      // calling `replaceContent(nextState)` — `replaceContent` fires
+      // `json-change` synchronously, so seeding from raw on-disk `newMarkdown`
+      // falsely marked tabs dirty (and armed `autoSave` to overwrite the
+      // external edit) whenever Muya canonicalized GFM table padding,
+      // consecutive blank lines, etc.
+      const { jsonState } = editor.value.editor
+      const nextState = jsonState.markdownToState(newMarkdown)
+      const canonicalMarkdown = jsonState.getMarkdownFromState(nextState)
       if (id) {
-        resetSyntheticHistory(id, newMarkdown)
+        resetSyntheticHistory(id, canonicalMarkdown)
       }
-      editor.value.replaceContent(newMarkdown)
-      editorStore.UPDATE_TOC(editor.value.getTOC())
-      if (newCursor) {
-        applyCursor(editor.value, newCursor)
+      // In Source Code mode, `sourceCode.vue` owns the live tab content and
+      // dirty tracking; mutating hidden Muya here would rewrite `tab.markdown`
+      // to Muya's canonical form and cause CodeMirror's `setValue` to mark the
+      // tab dirty. Exiting Source Code mode syncs Muya via `isSourceModeHandoff`
+      // against the canonical baseline seeded above.
+      if (!sourceCode.value) {
+        editor.value.replaceContent(nextState)
+        editorStore.UPDATE_TOC(editor.value.getTOC())
+        if (newCursor) {
+          applyCursor(editor.value, newCursor)
+        }
       }
     } else {
       // Tab switch / programmatic content swap: `setContent` replaces the
@@ -1738,6 +1742,12 @@ const blurEditor = () => {
 
 const flushActiveEditor = () => {
   if (!sourceCode.value) editor.value?.flush()
+}
+
+const handleBackgroundTabReload = (tabId: unknown) => {
+  if (typeof tabId !== 'string' || !tabId) return
+  syntheticHistoryByTab.delete(tabId)
+  engineHistoryByTab.delete(tabId)
 }
 
 const captureTabWindowView = (request: unknown): void => {
@@ -2034,6 +2044,7 @@ onMounted(() => {
   bus.on('insert-image', insertImage)
   bus.on('image-uploaded', handleUploadedImage)
   bus.on('file-changed', handleFileChange)
+  bus.on('tab-reloaded-in-background', handleBackgroundTabReload)
   bus.on('flush-active-editor', flushActiveEditor)
   bus.on('tab-window-snapshot', captureTabWindowView)
   bus.on('editor-blur', blurEditor)
@@ -2112,7 +2123,13 @@ onMounted(() => {
     'format-click',
     ({ event, formatType, data }: { event: MouseEvent; formatType: string; data: unknown }) => {
       const ctrlOrMeta = (isOsx && event.metaKey) || (!isOsx && event.ctrlKey)
-      if (formatType === 'link' && ctrlOrMeta) {
+      const isDirectLink =
+        formatType === 'link' &&
+        typeof data === 'object' &&
+        data !== null &&
+        'direct' in data &&
+        Boolean((data as { direct?: unknown }).direct)
+      if (formatType === 'link' && (ctrlOrMeta || isDirectLink)) {
         editorStore.FORMAT_LINK_CLICK({
           data: data as { href: string; [key: string]: unknown },
           dirname: window.DIRNAME
@@ -2265,6 +2282,7 @@ onBeforeUnmount(() => {
   bus.off('insert-image', insertImage)
   bus.off('image-uploaded', handleUploadedImage)
   bus.off('file-changed', handleFileChange)
+  bus.off('tab-reloaded-in-background', handleBackgroundTabReload)
   bus.off('flush-active-editor', flushActiveEditor)
   bus.off('tab-window-snapshot', captureTabWindowView)
   bus.off('editor-blur', blurEditor)

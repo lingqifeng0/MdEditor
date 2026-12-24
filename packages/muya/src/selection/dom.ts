@@ -27,6 +27,63 @@ export function findContentDOM(node: Node | null | undefined) {
     return null;
 }
 
+function isHiddenPreviewSource(contentDOM: HTMLElement): boolean {
+    const figure = contentDOM.closest('figure');
+    if (!figure)
+        return false;
+    if (
+        figure.classList.contains(CLASS_NAMES.MU_ACTIVE)
+        || figure.classList.contains(CLASS_NAMES.MU_DISABLE_HTML_RENDER)
+    ) {
+        return false;
+    }
+    return !!contentDOM.closest('.mu-html-container, .mu-math-container, .mu-diagram-container');
+}
+
+function resolveBoundaryContent(container: Node, offset: number): IAnchorFocusInfo | null {
+    if (
+        !(container instanceof HTMLElement)
+        || !container.closest('.mu-container')
+        || container.closest(`.${CLASS_NAMES.MU_HTML_PREVIEW}, .mu-math-preview, .mu-diagram-preview`)
+    ) {
+        return null;
+    }
+
+    const resolveEdge = (root: Node, atEnd: boolean): IAnchorFocusInfo | null => {
+        if (!(root instanceof HTMLElement))
+            return null;
+        const candidates = isContentDOM(root)
+            ? [root]
+            : Array.from(root.querySelectorAll<HTMLElement>('.mu-content'));
+        const ordered = atEnd ? candidates.reverse() : candidates;
+        for (const el of ordered) {
+            if (isHiddenPreviewSource(el))
+                continue;
+            const block = getBlock(el);
+            if (block?.isContent() && block.outMostBlock)
+                return { offset: atEnd ? block.text.length : 0, block, path: block.path };
+        }
+        return null;
+    };
+
+    const children = container.childNodes;
+    const clamped = Math.max(0, Math.min(offset, children.length));
+
+    for (let i = clamped; i < children.length; i++) {
+        const found = resolveEdge(children[i], false);
+        if (found)
+            return found;
+    }
+
+    for (let i = clamped - 1; i >= 0; i--) {
+        const found = resolveEdge(children[i], true);
+        if (found)
+            return found;
+    }
+
+    return null;
+}
+
 export function resolveEndpoint(node: Node, offset: number): IAnchorFocusInfo | null {
     const contentDOM = findContentDOM(node);
     if (!contentDOM)
@@ -41,6 +98,15 @@ export function resolveEndpoint(node: Node, offset: number): IAnchorFocusInfo | 
         block,
         path: block.path,
     };
+}
+
+/**
+ * Resolve a non-collapsed DOM range endpoint, falling back to the nearest
+ * visible `.mu-content` boundary when Chromium places the range start/end on a
+ * block wrapper element (such as `<p>` or `<li>`) rather than a text node.
+ */
+export function resolveRangeEndpoint(node: Node, offset: number): IAnchorFocusInfo | null {
+    return resolveEndpoint(node, offset) ?? resolveBoundaryContent(node, offset);
 }
 
 function caretAt(doc: Document, x: number, y: number): { node: Node; offset: number } | null {

@@ -1,12 +1,17 @@
 import type { Muya } from '../muya';
 import type { IFrontmatterMeta } from '../state/types';
+import type { IEditHtmlLayoutPayload } from '../ui/previewToolBar';
 import type Parent from './base/parent';
 import emptyStates from '../config/emptyStates';
 import { getCursorReference } from '../selection';
 import { isParagraphState } from '../state/types';
 import { deepClone } from '../utils';
+import { findScrollContainer } from '../utils/dom';
 import logger from '../utils/logger';
 import { ScrollPage } from './scrollPage';
+
+const INITIAL_HTML_LAYOUT = '<div style="position: relative; width: 100%; height: 240px;">\n</div>';
+const DETAILS_SUMMARY_PREFIX = '<details>\n<summary>';
 
 const debug = logger('quickInsert:');
 
@@ -178,12 +183,104 @@ function buildDiagramBlock(label: string, muya: Muya) {
     return ScrollPage.loadBlock(name).create(muya, diagramState);
 }
 
+function buildDetailsBlock(muya: Muya, text: string) {
+    const summaryPlaceholder = muya.i18n.t('Click to expand');
+    const body = text.trim();
+    const detailsText = body
+        ? `${DETAILS_SUMMARY_PREFIX}${summaryPlaceholder}</summary>\n\n${body}\n\n</details>`
+        : `${DETAILS_SUMMARY_PREFIX}${summaryPlaceholder}</summary>\n\n\n</details>`;
+    return ScrollPage.loadBlock('html-block').create(muya, {
+        name: 'html-block',
+        text: detailsText,
+    });
+}
+
+function openNewHtmlLayout(muya: Muya, block: Parent) {
+    if (muya.options.disableHtml || !block.outMostBlock || !block.domNode)
+        return;
+
+    // Clear the `/layout` quick-insert query immediately so cancelling the
+    // modal leaves a clean empty paragraph instead of stray `/…` text.
+    const triggerContent = block.firstContentInDescendant();
+    if (triggerContent && triggerContent.text) {
+        triggerContent.text = '';
+        triggerContent.update();
+        triggerContent.setCursor(0, 0);
+        muya.editor.jsonState.flush();
+    }
+
+    let activeBlock: Parent = block;
+    let applied = false;
+
+    const isBlockCurrent = (target: Parent): boolean =>
+        !!target.parent
+        && !!target.domNode?.isConnected
+        && muya.editor.scrollPage?.queryBlock(target.path) === target;
+
+    const viewportAnchor = () => {
+        const container = findScrollContainer(muya.domNode);
+        const top = activeBlock.domNode!.getBoundingClientRect().top;
+        const left = container.scrollLeft;
+        return () => {
+            if (!isBlockCurrent(activeBlock))
+                return;
+            container.scrollTop += activeBlock.domNode!.getBoundingClientRect().top - top;
+            container.scrollLeft = left;
+        };
+    };
+
+    const restoreViewport = viewportAnchor();
+    const payload: IEditHtmlLayoutPayload = {
+        html: INITIAL_HTML_LAYOUT,
+        preview: block.domNode,
+        blockPath: [...block.path],
+        isValid: () => !applied && isBlockCurrent(block),
+        apply: (nextHtml) => {
+            if (typeof nextHtml !== 'string' || applied || !isBlockCurrent(block))
+                return false;
+            if (nextHtml.trim() === INITIAL_HTML_LAYOUT.trim())
+                return true;
+
+            const restorePosition = viewportAnchor();
+            const { jsonState, history } = muya.editor;
+            jsonState.flush();
+            history.cutoff();
+            const htmlBlock = ScrollPage.loadBlock('html-block').create(muya, {
+                name: 'html-block',
+                text: nextHtml,
+            });
+            block.replaceWith(htmlBlock);
+            activeBlock = htmlBlock;
+            if (!htmlBlock.next) {
+                const trailingParagraph = ScrollPage.loadBlock('paragraph').create(
+                    muya,
+                    deepClone(emptyStates.paragraph),
+                );
+                htmlBlock.parent!.insertAfter(trailingParagraph, htmlBlock);
+            }
+            jsonState.flush();
+            history.cutoff();
+            applied = true;
+            restorePosition();
+            return true;
+        },
+        restoreViewport,
+    };
+
+    muya.eventCenter.emit('edit-html-layout', payload);
+    restoreViewport();
+}
+
 // A display-math block serializes to `$$…$$`, which this editor no longer reads
 // back once pandoc's tex_math_dollars is off. The single source of truth for
 // "may this block be offered and built at all", consulted by every menu that
 // lists blocks and by the builder every insertion path funnels through (#5446).
 export function canInsertLabel(label: string, muya: Muya): boolean {
-    return label !== 'math-block' || muya.options.texMathDollars;
+    if (label === 'math-block')
+        return muya.options.texMathDollars;
+    if (label === 'html-layout')
+        return !muya.options.disableHtml;
+    return true;
 }
 
 export function buildReplacementBlock(label: string, muya: Muya, text: string) {
@@ -208,6 +305,9 @@ export function buildReplacementBlock(label: string, muya: Muya, text: string) {
             // fall through
         case 'block-quote':
             return buildLeafBlock(label, muya, text);
+
+        case 'details-block':
+            return buildDetailsBlock(muya, text);
 
         case 'order-list':
             return buildOrderListBlock(muya, text);
@@ -261,6 +361,11 @@ export function replaceBlockByLabel({ block, muya, label, text = '' }: {
         return;
     }
 
+    if (label === 'html-layout') {
+        openNewHtmlLayout(muya, block);
+        return;
+    }
+
     const newBlock = buildReplacementBlock(label, muya, text);
     // An unknown label, or one an option has switched off, yields nothing —
     // leave the block the user was on alone rather than replacing it with null.
@@ -286,15 +391,31 @@ function finishInsertedBlock(newBlock: Parent, muya: Muya, label: string) {
         return;
     }
 
-    placeCaretInNewBlock(newBlock, label);
+    if (label === 'details-block' && !newBlock.next) {
+        const nextParagraphBlock = ScrollPage.loadBlock('paragraph').create(
+            muya,
+            deepClone(emptyStates.paragraph),
+        );
+        newBlock.parent!.insertAfter(nextParagraphBlock, newBlock);
+    }
+
+    placeCaretInNewBlock(newBlock, label, muya);
 }
 
 // Move the caret into a freshly-built block: between <div>\n\n</div> for an
-// html-block, otherwise to the end of its text.
-function placeCaretInNewBlock(newBlock: Parent, label: string) {
+// html-block, selecting the `<summary>` placeholder for a details-block,
+// otherwise to the end of its text.
+function placeCaretInNewBlock(newBlock: Parent, label: string, muya: Muya) {
     const cursorBlock = newBlock.firstContentInDescendant();
     if (!cursorBlock)
         return;
+
+    if (label === 'details-block') {
+        const start = DETAILS_SUMMARY_PREFIX.length;
+        const end = start + muya.i18n.t('Click to expand').length;
+        cursorBlock.setCursor(start, end, true);
+        return;
+    }
 
     const offset = label === 'html-block' ? 6 : cursorBlock.text.length;
     cursorBlock.setCursor(offset, offset, true);

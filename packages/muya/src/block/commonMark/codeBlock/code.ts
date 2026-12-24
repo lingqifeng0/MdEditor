@@ -1,45 +1,25 @@
-import type I18n from '../../../i18n';
 import type { Muya } from '../../../muya';
 import type { CodeContentState, TState } from '../../../state/types';
 import type { Nullable } from '../../../types';
 import type CodeBlock from './index';
 import { fromEvent } from 'rxjs';
-import copyIcon from '../../../assets/icons/copy/2.png';
 import { CopyType } from '../../../clipboard/types';
+import { escapeHTML } from '../../../utils';
 import { LINE_NUMBERS_ROWS_CLASS, lineNumbersWrapperHTML } from '../../../utils/codeBlockLineNumbers';
+import {
+    CODE_COPIED_SVG,
+    CODE_COPY_SVG,
+    markCodeCopyButtonCopied,
+} from '../../../utils/codeCopyIcon';
 import logger from '../../../utils/logger';
-import { h, toHTML } from '../../../utils/snabbdom';
 import Parent from '../../base/parent';
 import { ScrollPage } from '../../scrollPage';
 
 const debug = logger('code:');
 
-function renderCopyButton(i18n: I18n) {
-    const selector = 'a.mu-code-copy';
-    const iconVnode = h(
-        'i.icon',
-        h(
-            'i.icon-inner',
-            {
-                style: {
-                    'background': `url(${copyIcon}) no-repeat`,
-                    'background-size': '100%',
-                },
-            },
-            '',
-        ),
-    );
-
-    return h(
-        selector,
-        {
-            attrs: {
-                title: i18n.t('Copy content'),
-                contenteditable: 'false',
-            },
-        },
-        iconVnode,
-    );
+function renderCopyButtonHTML(copyLabel: string): string {
+    const escaped = escapeHTML(copyLabel);
+    return `<a class="mu-code-copy" title="${escaped}" aria-label="${escaped}" contenteditable="false">${CODE_COPY_SVG}${CODE_COPIED_SVG}</a>`;
 }
 
 class Code extends Parent {
@@ -48,6 +28,7 @@ class Code extends Parent {
     // math, diagram, and html containers all reuse `Code` but must not show
     // a gutter — so we gate creation on the state name, not just the option.
     private readonly _withLineNumbers: boolean;
+    private readonly _copyTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
     // Cached reference to the gutter wrapper so CodeBlockContent.update() does
     // not pay a querySelector on every keystroke.
     public lineNumbersWrapper: HTMLElement | null = null;
@@ -92,7 +73,7 @@ class Code extends Parent {
     private _createCopyNode() {
         const { i18n, options } = this.muya;
         const withLineNumbers = options.codeBlockLineNumbers && this._withLineNumbers;
-        let html = toHTML(renderCopyButton(i18n));
+        let html = renderCopyButtonHTML(i18n.t('Copy content'));
         if (withLineNumbers)
             html += lineNumbersWrapperHTML();
         this.domNode!.innerHTML = html;
@@ -102,9 +83,13 @@ class Code extends Parent {
     }
 
     private _listen() {
-        const { editor } = this.muya;
+        const { editor, i18n } = this.muya;
 
         if (this.domNode == null)
+            return;
+
+        const copyButton = this.domNode.firstElementChild as HTMLElement | null;
+        if (!copyButton)
             return;
 
         // Copy code content to clipboard.
@@ -120,16 +105,17 @@ class Code extends Parent {
             }
 
             editor.clipboard.copy(CopyType.COPY_CODE_CONTENT, codeContent.text);
+            markCodeCopyButtonCopied(copyButton, i18n.t('Copy content'), i18n.t('Copied'), this._copyTimers);
         };
 
         const mousedownHandler = (event: Event) => {
             event.preventDefault();
         };
 
-        const clickObservable = fromEvent(this.domNode.firstElementChild!, 'click');
+        const clickObservable = fromEvent(copyButton, 'click');
         clickObservable.subscribe(clickHandler);
 
-        const mousedownObservable = fromEvent(this.domNode.firstElementChild!, 'mousedown');
+        const mousedownObservable = fromEvent(copyButton, 'mousedown');
         mousedownObservable.subscribe(mousedownHandler);
     }
 }

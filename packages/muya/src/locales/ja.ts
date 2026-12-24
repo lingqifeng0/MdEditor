@@ -33,6 +33,8 @@ export const ja = {
         'Table Block': '表',
         'Display Math': '数式',
         'HTML Block': 'HTMLブロック',
+        'HTML Layout': 'HTMLレイアウト',
+        'Collapsible Block': '折りたたみブロック',
         'Code Block': 'コードブロック',
         'Quote Block': '引用',
         'Order List': '秩序リスト',
@@ -65,6 +67,7 @@ export const ja = {
         'Eliminate': '書式をクリアする',
         // Code block
         'Copy content': '内容をコピーする',
+        'Copied': 'コピーしました',
         'Input Language Identifier...': 'プログラム言語IDを入力する...',
         // emojiPicker
         'Smileys & Emotion': '笑顔 & 気持ち',
@@ -103,6 +106,9 @@ export const ja = {
         'Diagram': 'グラフ',
         'View diagram': 'グラフを表示',
         'Edit block': 'ブロックを編集',
+        'Edit content': '内容を編集',
+        'Details': '詳細',
+        'Click to expand': 'クリックして展開',
         'Delete block': 'ブロックを削除',
         'Input Mathematical Formula...': '数式を入力する...',
         'Input Front Matter...': 'ヘッダーを入力する...',
